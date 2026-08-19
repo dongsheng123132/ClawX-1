@@ -19,6 +19,54 @@ export {
   appendNodeRequireToNodeOptions,
 } from './win-shell';
 
+// ── 便携模式 ─────────────────────────────────────────────────────
+//
+// U-Claw 薄壳的唯一目的：让 ClawX 从 U 盘 / 移动硬盘 / 任意目录绿色运行，
+// **不往宿主机写任何东西**。整个便携层就是这里的三个探测函数 +
+// 下面几个路径解析器里的分支；其余代码一律走这些 helper，不要自己拼
+// `homedir()`（上游没有便携约束，它那样写对它是对的，对我们不是）。
+
+let _portableMode: boolean | undefined;
+let _appRoot: string | undefined;
+
+/** 应用根目录：打包后是 exe 所在目录，开发/测试是项目根。 */
+export function getAppRoot(isPackagedOverride?: boolean): string {
+  if (_appRoot !== undefined) return _appRoot;
+  try {
+    const electronApp = getElectronApp();
+    const isPackaged = isPackagedOverride ?? electronApp.isPackaged;
+    _appRoot = isPackaged ? dirname(process.execPath) : process.cwd();
+  } catch {
+    _appRoot = process.cwd();
+  }
+  return _appRoot;
+}
+
+/** exe 旁边有 `portable.flag` 或 `data/` 就是便携模式。 */
+export function isPortableMode(): boolean {
+  if (_portableMode !== undefined) return _portableMode;
+  const root = getAppRoot();
+  _portableMode = existsSync(join(root, 'portable.flag')) || existsSync(join(root, 'data'));
+  return _portableMode;
+}
+
+/** 便携数据根：`<appRoot>/data/`。 */
+export function getPortableDataDir(): string {
+  return join(getAppRoot(), 'data');
+}
+
+/**
+ * 注入给内置 OpenClaw runtime 的环境变量，让它把 `~/.openclaw`
+ * 解析到便携数据根里。启动 Gateway / CLI 子进程时必须带上。
+ */
+export function getOpenClawPortableEnv(): Record<string, string> {
+  if (!isPortableMode()) return {};
+  return {
+    OPENCLAW_HOME: getPortableDataDir(),
+    OPENCLAW_STATE_DIR: getOpenClawConfigDir(),
+  };
+}
+
 function getElectronApp() {
   if (process.versions?.electron) {
     return (require('electron') as typeof import('electron')).app;
@@ -51,12 +99,16 @@ export function expandPath(path: string): string {
  * Get OpenClaw config directory
  */
 export function getOpenClawConfigDir(): string {
+  if (isPortableMode()) {
+    return join(getPortableDataDir(), '.openclaw');
+  }
   return join(homedir(), '.openclaw');
 }
 
 export function resolveOpenClawStateDir(env: NodeJS.ProcessEnv = process.env): string {
   const configured = env.OPENCLAW_STATE_DIR?.trim();
-  return resolve(expandPath(configured || join(homedir(), '.openclaw')));
+  // 便携模式下没显式配 env 时也要落在 U 盘上，不能回落到用户主目录。
+  return resolve(expandPath(configured || getOpenClawConfigDir()));
 }
 
 export function resolveOpenClawConfigPath(env: NodeJS.ProcessEnv = process.env): string {
@@ -79,6 +131,9 @@ export function getOpenClawSkillsDir(): string {
  * Get ClawX config directory
  */
 export function getClawXConfigDir(): string {
+  if (isPortableMode()) {
+    return join(getPortableDataDir(), '.clawx');
+  }
   return join(homedir(), '.clawx');
 }
 
@@ -93,6 +148,9 @@ export function getLogsDir(): string {
  * Get ClawX data directory
  */
 export function getDataDir(): string {
+  if (isPortableMode()) {
+    return join(getPortableDataDir(), 'clawx-state');
+  }
   return getElectronApp().getPath('userData');
 }
 
