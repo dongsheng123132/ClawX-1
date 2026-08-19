@@ -1,10 +1,9 @@
 import { access, lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
-import { homedir } from 'node:os';
 import YAML from 'yaml';
 import { listAgentsSnapshot } from '../../utils/agent-config';
-import { expandPath, getOpenClawResolvedDir, getOpenClawSkillsDir } from '../../utils/paths';
+import { expandPath, getOpenClawResolvedDir, getOpenClawSkillsDir, getPersonalAgentsDir } from '../../utils/paths';
 import { getAllSkillConfigs } from '../../utils/skill-config';
 import type { SkillConfigUpdates } from '../../utils/skill-config';
 
@@ -373,7 +372,7 @@ async function buildDescriptors(): Promise<SourceDescriptor[]> {
       priority: 1,
     })),
     {
-      root: join(homedir(), '.agents', 'skills'),
+      root: join(getPersonalAgentsDir(), 'skills'),
       source: 'agents-skills-personal',
       priority: 2,
     },

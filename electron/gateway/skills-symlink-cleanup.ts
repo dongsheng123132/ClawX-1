@@ -42,9 +42,8 @@ import {
   rmSync,
   type Dirent,
 } from 'node:fs';
-import { homedir } from 'node:os';
 import path from 'node:path';
-import { getOpenClawConfigDir, getOpenClawResolvedDir, getOpenClawSkillsDir } from '../utils/paths';
+import { getOpenClawConfigDir, getOpenClawResolvedDir, getOpenClawSkillsDir, getPersonalAgentsDir } from '../utils/paths';
 import { logger } from '../utils/logger';
 
 export interface CleanupOptions {
@@ -83,7 +82,7 @@ function recordCleanupFailure(result: CleanupResult): void {
 }
 
 function defaultAgentsDir(): string {
-  return path.join(homedir(), '.agents', 'skills');
+  return path.join(getPersonalAgentsDir(), 'skills');
 }
 
 function defaultWorkspaceSkillsDir(): string {

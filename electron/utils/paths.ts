@@ -89,8 +89,23 @@ function getElectronApp() {
  * Expand ~ to home directory
  */
 export function expandPath(path: string): string {
-  if (path.startsWith('~')) {
-    return path.replace('~', homedir());
+  if (path === '~') {
+    return homedir();
+  }
+
+  // 🔴 便携化关键：OpenClaw 配置里到处是 `~/.openclaw/...` 字符串（workspace、
+  // agentDir 等）。便携模式下必须落到 U 盘 data/.openclaw，否则配置看着对、
+  // 实际读写宿主机。上游只做朴素的 `~` → homedir 替换。
+  const normalized = path.replace(/\\/g, '/');
+  if (normalized === '~/.openclaw' || normalized.startsWith('~/.openclaw/')) {
+    const relative = normalized.slice('~/.openclaw'.length).replace(/^\/+/, '');
+    return relative
+      ? join(getOpenClawConfigDir(), ...relative.split('/'))
+      : getOpenClawConfigDir();
+  }
+
+  if (path.startsWith('~/') || path.startsWith('~\\')) {
+    return join(homedir(), path.slice(2));
   }
   return path;
 }
@@ -118,6 +133,39 @@ export function resolveOpenClawConfigPath(env: NodeJS.ProcessEnv = process.env):
 
 export function resolveOpenClawConfigDir(env: NodeJS.ProcessEnv = process.env): string {
   return dirname(resolveOpenClawConfigPath(env));
+}
+
+/**
+ * OpenClaw 扩展目录。便携模式下在 U 盘上，**不写宿主机主目录**。
+ */
+export function getOpenClawExtensionsDir(): string {
+  return join(getOpenClawConfigDir(), 'extensions');
+}
+
+/** OpenClaw 各 agent 的目录（含 auth-profiles / models.json / sqlite）。 */
+export function getOpenClawAgentsDir(): string {
+  return join(getOpenClawConfigDir(), 'agents');
+}
+
+/** 渠道凭证目录（微信 / WhatsApp 等）。凭证尤其不能落到宿主机。 */
+export function getOpenClawCredentialsDir(): string {
+  return join(getOpenClawConfigDir(), 'credentials');
+}
+
+/** 媒体目录（收发附件落盘处）。 */
+export function getOpenClawMediaDir(): string {
+  return join(getOpenClawConfigDir(), 'media');
+}
+
+/**
+ * 个人 agent skills 目录（OpenClaw 约定的 `~/.agents`，和 `.openclaw` 平级）。
+ * 便携模式下同样跟着盘走 —— 它也是应用状态，不是用户主动指定的落点。
+ */
+export function getPersonalAgentsDir(): string {
+  if (isPortableMode()) {
+    return join(getPortableDataDir(), '.agents');
+  }
+  return join(homedir(), '.agents');
 }
 
 /**

@@ -4,7 +4,7 @@ import type {
   UpdateStatusSnapshot,
 } from '@shared/host-api/contract';
 import type { CompleteHostServiceRegistry } from '../main/ipc/host-contract';
-import type { AppUpdater, UpdateStatus } from '../main/updater';
+import type { IUpdater, UpdateStatus } from '../main/updater';
 
 function normalizeInfo(info: UpdateStatus['info']): UpdateInfoSnapshot | undefined {
   if (!info) return undefined;
@@ -35,7 +35,7 @@ function normalizeStatus(status: UpdateStatus): UpdateStatusSnapshot {
   };
 }
 
-export function createUpdatesApi(updater: AppUpdater): CompleteHostServiceRegistry['updates'] {
+export function createUpdatesApi(updater: IUpdater): CompleteHostServiceRegistry['updates'] {
   return {
     status: () => normalizeStatus(updater.getStatus()),
     version: () => updater.getCurrentVersion(),

@@ -87,7 +87,9 @@
         "version:prerelease-alpha": "pnpm version prerelease --preid=alpha",
         "version:prerelease-beta": "pnpm version prerelease --preid=beta",
         "release:validate": "node scripts/assert-tag-matches-package.mjs",
-        "postversion": "node scripts/post-version-push.mjs"
+        "postversion": "node scripts/post-version-push.mjs",
+        "package:win:portable": "pnpm run prep:win-binaries && pnpm run package && node scripts/run-electron-builder.mjs --win --dir --publish never --config.win.signAndEditExecutable=false --config.directories.output=release/portable-staging && node scripts/patch-win-exe-icon.mjs release/portable-staging/win-unpacked && node scripts/prepare-win-portable.mjs release/portable-staging/win-unpacked release/win-unpacked",
+        "icons:check": "node scripts/generate-uclaw-icons.mjs --check"
     },
     "dependencies": {
         "@agentclientprotocol/sdk": "1.1.0",

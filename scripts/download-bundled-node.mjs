@@ -1,9 +1,14 @@
 #!/usr/bin/env zx
 
 import 'zx/globals';
+import { getOrDownloadCachedFile } from './package-resource-cache.mjs';
 
 const ROOT_DIR = path.resolve(__dirname, '..');
-const NODE_VERSION = '22.22.3';
+// Must be >= 22.19.0: the bundled openclaw runtime (and the generated
+// gateway-bundle.mjs) uses TC39 Explicit Resource Management (`using`),
+// which Node only parses from 22.19+. A lower version makes the packaged
+// Gateway fail with `SyntaxError: Unexpected token ')'` on cold start.
+const NODE_VERSION = '22.20.0';
 const BASE_URL = `https://nodejs.org/dist/v${NODE_VERSION}`;
 const OUTPUT_BASE = path.join(ROOT_DIR, 'resources', 'bin');
 
@@ -31,7 +36,6 @@ async function setupTarget(id) {
 
   const targetDir = path.join(OUTPUT_BASE, id);
   const tempDir = path.join(ROOT_DIR, 'temp_node_extract');
-  const archivePath = path.join(ROOT_DIR, target.filename);
   const downloadUrl = `${BASE_URL}/${target.filename}`;
 
   echo(chalk.blue`\n📦 Setting up Node.js for ${id}...`);
@@ -47,11 +51,22 @@ async function setupTarget(id) {
   await fs.ensureDir(tempDir);
 
   try {
-    echo`⬇️ Downloading: ${downloadUrl}`;
-    const response = await fetch(downloadUrl);
-    if (!response.ok) throw new Error(`Failed to download: ${response.statusText}`);
-    const buffer = await response.arrayBuffer();
-    await fs.writeFile(archivePath, Buffer.from(buffer));
+    const archive = await getOrDownloadCachedFile({
+      url: downloadUrl,
+      rootDir: ROOT_DIR,
+      namespace: 'node',
+      version: `v${NODE_VERSION}`,
+      filename: target.filename,
+    });
+    const archivePath = archive.path;
+    if (archive.source === 'cache') {
+      echo(chalk.cyan`📦 Using cached Node.js archive: ${archivePath}`);
+    } else if (archive.source === 'stale-cache') {
+      echo(chalk.yellow`⚠️  Download failed; using stale cached Node.js archive: ${archivePath}`);
+      echo(chalk.yellow`   ${archive.warning}`);
+    } else {
+      echo(chalk.green`⬇️ Cached Node.js archive: ${archivePath}`);
+    }
 
     echo`📂 Extracting...`;
     if (os.platform() === 'win32') {
@@ -77,7 +92,6 @@ async function setupTarget(id) {
 
     echo(chalk.green`✅ Success: ${outputNode}`);
   } finally {
-    await fs.remove(archivePath);
     await fs.remove(tempDir);
   }
 }
