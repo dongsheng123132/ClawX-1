@@ -115,9 +115,9 @@ export const hostApi = {
     getSkillsDir: () => invokeHost('openclaw', 'getSkillsDir'),
     getCliCommand: () => invokeHost('openclaw', 'getCliCommand'),
   },
-  // U-Claw 薄壳：虾盘云账户 / 设备钱包 / 一键充值
+  // U-Claw 薄壳：虾粮中心 / 一键充值 / 设备钱包
   uclaw: {
-    status: () => invokeHost('uclaw', 'status'),
+    wallet: () => invokeHost('uclaw', 'wallet'),
     balance: () => invokeHost('uclaw', 'balance'),
     rechargeUrl: () => invokeHost('uclaw', 'rechargeUrl'),
     apiKey: () => invokeHost('uclaw', 'apiKey'),

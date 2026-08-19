@@ -291,14 +291,11 @@ export type UclawBalanceSnapshot = {
   updatedAt?: number;
   error?: string;
 };
-export type UclawAuthStatusSnapshot = {
-  authenticated: boolean;
-  offline?: boolean;
-  adminBaseUrl: string;
+export type UclawWalletSnapshot = {
+  /** 有没有可用凭证。没有时提示「联网后自动获取」，不拦用户。 */
+  ready: boolean;
   apiKeyMasked?: string;
-  balance?: UclawBalanceSnapshot;
-  /** 这台机器迁移过但本地配置丢了，老余额要人工找回。界面必须明说。 */
-  legacyUnrecoverable?: boolean;
+  walletId?: string;
 };
 export type UclawKeyMutationResult = { success: boolean; message?: string; error?: string };
 export type ProviderType =
@@ -839,15 +836,16 @@ export type HostApiContract = {
     getCliCommand: () => OpenClawCliCommandResult;
   };
   /**
-   * U-Claw 薄壳：虾盘云账户 / 设备钱包 / 一键充值。
+   * U-Claw 薄壳：虾粮中心 / 一键充值 / 设备钱包。
    *
-   * 走上游的 typed IPC，不再挂在旧的 Host API HTTP 服务器上 ——
-   * 那套（electron/api/，19 个文件）上游 0.4.9 就删了，薄壳不该再拖着它。
-   * 真实 API key 只在主进程侧，渲染端拿到的是掩码；只有用户点「复制密钥」
+   * **没有授权系统**：不登录、无 session/license、无硬件指纹。钱包只决定
+   * 「能不能自动配好模型」，不决定「能不能进应用」。
+   *
+   * 真实 key 只在主进程侧，渲染端拿到的是掩码；只有用户点「复制密钥」
    * 时才通过 apiKey() 取一次明文。
    */
   uclaw: {
-    status: () => UclawAuthStatusSnapshot;
+    wallet: () => UclawWalletSnapshot;
     balance: () => UclawBalanceSnapshot;
     rechargeUrl: () => { url: string };
     apiKey: () => { apiKey: string | null };
