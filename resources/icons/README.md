@@ -1,79 +1,67 @@
-# ClawX Application Icons
+# U-Claw Application Icons
 
 This directory contains the application icons for all supported platforms.
 
-## Required Files
+## Two sources, everything else generated
 
-| File | Platform | Description |
+Only two files here are hand-authored. Editing any of the others is a mistake —
+the next `pnpm icons` overwrites it.
+
+| File | Role |
+|------|------|
+| `icon-uclaw.png` | **Brand master**, 1024x1024 RGBA. Source for every app icon. |
+| `tray-icon-template.svg` | **macOS status-bar mark**, hand-drawn for 22px. |
+
+| Generated file | Platform | Description |
 |------|----------|-------------|
-| `icon.svg` | Source | Vector source for all icons |
-| `icon.icns` | macOS | Apple Icon Image format |
-| `icon.ico` | Windows | Windows ICO format |
-| `icon.png` | All | 512x512 PNG fallback |
-| `16x16.png` - `512x512.png` | Linux | PNG set for Linux |
-| `tray-icon-template.svg` | Source | macOS tray icon template source |
-| `tray-icon-Template.png` | macOS | 22x22 status bar icon (note: "Template" suffix required) |
+| `icon.icns` | macOS | app bundle + dmg |
+| `icon.ico` | Windows | app, tray, NSIS installer, rcedit exe patch |
+| `icon.png` | All | 512x512 Electron root icon / tray fallback |
+| `16x16.png` - `512x512.png` | Linux | PNG set; the 32x32 is also the Windows tray icon |
+| `tray-icon-Template.png` | macOS | 22x22 status bar (the "Template" suffix is required) |
+| `tray-icon-Template@2x.png` | macOS | 44x44 retina status bar |
+
+`icon.svg` is upstream's leftover source — the 🦞 emoji rendered as text. It is
+**not** the brand and nothing generates from it any more.
+
+### Why the tray mark is a separate source
+
+The master's carapace is a solid fill. Every automatic reduction of it —
+threshold, silhouette, crop-to-subject — collapses into an unreadable blob at
+menu-bar size, so the tray mark is drawn as an outline instead. macOS also
+requires templates to be pure `#000000` on transparent; the generator asserts
+this and fails rather than shipping an icon that ignores dark mode.
 
 ## Generating Icons
 
-### Using the Script
-
 ```bash
-# Make the script executable
-chmod +x scripts/generate-icons.sh
-
-# Run icon generation
-./scripts/generate-icons.sh
+pnpm icons          # regenerate every derived file from the two sources
+pnpm icons:check    # verify they still match, write nothing (exit 1 on drift)
 ```
 
-### Prerequisites
-
-**macOS:**
-```bash
-brew install imagemagick librsvg
-```
-
-**Linux:**
-```bash
-apt install imagemagick librsvg2-bin
-```
-
-**Windows:**
-Install ImageMagick from https://imagemagick.org/
-
-### Manual Generation
-
-If you prefer to generate icons manually:
-
-1. **macOS (.icns)**
-   - Create a `.iconset` folder with properly named PNGs
-   - Run: `iconutil -c icns -o icon.icns ClawX.iconset`
-
-2. **Windows (.ico)**
-   - Use ImageMagick: `convert icon_16.png icon_32.png icon_64.png icon_128.png icon_256.png icon.ico`
-
-3. **Linux (PNGs)**
-   - Generate PNGs at: 16, 32, 48, 64, 128, 256, 512 pixels
+Only `sharp` is required — no ImageMagick, no librsvg install, no png2icons.
+`pnpm icons:check` is the guard worth wiring into CI: it catches a derived icon
+that was hand-edited, or a merge that restored upstream's lobster.
 
 ## Design Guidelines
 
-### Application Icon
-- **Corner Radius**: ~20% of width (200px on 1024px canvas)
-- **Foreground**: White claw symbol with "X" accent
-- **Safe Area**: Keep 10% margin from edges
+See `uclaw-design-philosophy.md` for the brand intent.
 
-### macOS Tray Icon
-- **Format**: Single-color (black) on transparent background
-- **Size**: 22x22 pixels (system automatically handles @2x retina)
-- **Naming**: Must end with "Template.png" for automatic template mode
-- **Design**: Simplified monochrome version of main icon (ClawX logo)
-- **Source**: Use `tray-icon-template.svg` as the source
-- **Important**: Must be pure black (#000000) on transparent background - no gradients or colors
+### Application Icon (`icon-uclaw.png`)
+- **Subject**: blue prawn, side profile, with the U-disk connector at the tail
+- **Corner Radius**: ~20% of width (200px on a 1024px canvas)
+- **Safe Area**: keep a 10% margin from the edges
+- **Canvas**: square, at least 1024x1024, RGBA (the generator enforces this)
+
+### macOS Tray Icon (`tray-icon-template.svg`)
+- **Format**: pure black (#000000) on transparent — no gradients, no colour
+- **Size**: 22x22 viewBox; the generator emits 1x and 2x
+- **Naming**: output must end in `Template.png` for automatic template mode
+- **Design**: outlined, not filled — a solid shape is illegible at 22px
 
 ## Updating the Icon
 
-1. Edit `icon.svg` with your vector editor (Figma, Illustrator, Inkscape)
-2. For macOS tray icon, edit `tray-icon-template.svg` (must be single-color black on transparent)
-3. Run `node scripts/generate-icons.mjs`
-4. Verify generated icons look correct
-5. Commit all generated files
+1. Replace `icon-uclaw.png` (app icon) or edit `tray-icon-template.svg` (tray)
+2. Run `pnpm icons`
+3. Check the result at small sizes, not just at 512px
+4. Commit the two sources **and** every generated file

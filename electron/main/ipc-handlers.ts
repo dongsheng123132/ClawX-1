@@ -44,6 +44,7 @@ import { HostApiRegistry, registerHostInvokeHandler } from './ipc/host-invoke';
 import { createAppApi } from '../services/app-api';
 import { createOpenClawApi } from '../services/openclaw-api';
 import { createShellApi } from '../services/shell-api';
+import { createUclawApi } from '../services/uclaw-api';
 import { createDialogApi } from '../services/dialog-api';
 import { createWindowApi } from '../services/window-api';
 import { createUpdatesApi } from '../services/updates-api';
@@ -155,6 +156,7 @@ function registerTypedHostHandlers(
   hostApiRegistry.registerCoreServices({
     app: createAppApi(),
     openclaw: createOpenClawApi(),
+    uclaw: createUclawApi(),
     shell: createShellApi(),
     webBrowser: createWebBrowserApi({ browserSession, registry }),
     dialog: createDialogApi(),

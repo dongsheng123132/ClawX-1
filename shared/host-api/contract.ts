@@ -282,6 +282,25 @@ export type AcpTraceSnapshot = {
 };
 export type DiagnosticsGatewaySnapshotResult = JsonRecord;
 
+export type UclawBalanceSnapshot = {
+  available: boolean;
+  remainTokens?: number;
+  usedTokens?: number;
+  quotaTokens?: number;
+  apiKeyMasked?: string;
+  updatedAt?: number;
+  error?: string;
+};
+export type UclawAuthStatusSnapshot = {
+  authenticated: boolean;
+  offline?: boolean;
+  adminBaseUrl: string;
+  apiKeyMasked?: string;
+  balance?: UclawBalanceSnapshot;
+  /** 这台机器迁移过但本地配置丢了，老余额要人工找回。界面必须明说。 */
+  legacyUnrecoverable?: boolean;
+};
+export type UclawKeyMutationResult = { success: boolean; message?: string; error?: string };
 export type ProviderType =
   | 'anthropic'
   | 'openai'
@@ -298,6 +317,9 @@ export type ProviderType =
   | 'zai-global'
   | 'modelstudio'
   | 'ollama'
+  // U-Claw 薄壳：内置的虾盘云 provider。key 由设备钱包签发，不可从 provider
+  // 设置里删除或改写（见 services/uclaw-auth.ts）。
+  | 'uclaw-cloud'
   | 'custom';
 export type ProviderAuthMode = 'api_key' | 'oauth_device' | 'oauth_browser' | 'local';
 export type ProviderVendorCategory = 'official' | 'compatible' | 'local' | 'custom';
@@ -815,6 +837,24 @@ export type HostApiContract = {
     status: () => OpenClawStatusResult;
     getSkillsDir: () => string;
     getCliCommand: () => OpenClawCliCommandResult;
+  };
+  /**
+   * U-Claw 薄壳：虾盘云账户 / 设备钱包 / 一键充值。
+   *
+   * 走上游的 typed IPC，不再挂在旧的 Host API HTTP 服务器上 ——
+   * 那套（electron/api/，19 个文件）上游 0.4.9 就删了，薄壳不该再拖着它。
+   * 真实 API key 只在主进程侧，渲染端拿到的是掩码；只有用户点「复制密钥」
+   * 时才通过 apiKey() 取一次明文。
+   */
+  uclaw: {
+    status: () => UclawAuthStatusSnapshot;
+    balance: () => UclawBalanceSnapshot;
+    rechargeUrl: () => { url: string };
+    apiKey: () => { apiKey: string | null };
+    /** 换一把凭证，旧的当场作废。 */
+    rotateKey: () => UclawKeyMutationResult;
+    /** 填入一把已有凭证（换电脑 / 重装 / 找回老钱包）。 */
+    adoptKey: (payload: { key: string }) => UclawKeyMutationResult;
   };
   shell: {
     openExternal: (payload: ShellOpenExternalPayload) => void;

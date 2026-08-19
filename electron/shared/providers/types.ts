@@ -14,6 +14,9 @@ export const PROVIDER_TYPES = [
   'zai-global',
   'modelstudio',
   'ollama',
+  // U-Claw 薄壳：内置虾盘云 provider，key 由设备钱包签发，
+  // 不可从 provider 设置里删除或改写。
+  'uclaw-cloud',
   'custom',
 ] as const;
 
