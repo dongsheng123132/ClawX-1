@@ -29,9 +29,9 @@
             ]
         }
     },
-    "description": "ClawX - Graphical AI Assistant based on OpenClaw",
+    "description": "U-Claw 虾盘 — 便携版 ClawX，插上即用的 AI 助手",
     "main": "dist-electron/main/index.js",
-    "author": "ClawX Team",
+    "author": "U-Claw Team",
     "license": "MIT",
     "private": true,
     "scripts": {

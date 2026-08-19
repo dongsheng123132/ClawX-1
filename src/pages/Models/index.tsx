@@ -7,6 +7,7 @@ import { useSettingsStore } from '@/stores/settings';
 import { hostApi } from '@/lib/host-api';
 import { trackUiEvent } from '@/lib/telemetry';
 import { ProvidersSettings } from '@/components/settings/ProvidersSettings';
+import { UclawCloudPanel } from '@/components/uclaw-cloud/UclawCloudPanel';
 import { FeedbackState } from '@/components/common/FeedbackState';
 import {
   filterUsageHistoryByWindow,
@@ -285,6 +286,9 @@ export function Models() {
 
         {/* Content Area */}
         <div className="flex-1 overflow-y-auto pr-2 pb-10 min-h-0 -mr-2 space-y-12">
+          {/* 虾粮中心：余额 + 一键充值 + 设备钱包密钥 */}
+          <UclawCloudPanel />
+
           {/* AI Providers Section */}
           <ProvidersSettings />
 

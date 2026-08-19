@@ -1,5 +1,5 @@
-appId: app.clawx.desktop
-productName: ClawX
+appId: org.uclaw.desktop
+productName: U-Claw
 copyright: Copyright © 2026 ClawX
 compression: maximum
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}

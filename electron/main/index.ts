@@ -7,6 +7,7 @@ import { join } from 'path';
 import { GatewayManager } from '../gateway/manager';
 import { registerOpenClawConfigCoordinator } from '../gateway/config-delivery';
 import { registerIpcHandlers } from './ipc-handlers';
+import { ensureUclawCloudAccount } from '../services/uclaw-cloud-account';
 import { HostApiRegistry } from './ipc/host-invoke';
 import { createTray } from './tray';
 import { createMenu } from './menu';
@@ -363,6 +364,11 @@ async function initialize(): Promise<void> {
     webBrowserSession,
     webBrowserGuestRegistry,
   );
+
+  // 虾盘云：确保这台机器有设备钱包，并把凭证配到 uclaw-cloud provider 上。
+  // **不 await** —— 它要联网，阻塞启动会让 U 盘首启更慢；而且它内部
+  // 绝不抛异常，拿不到凭证也只是「这次没自动配上」，用户照样能进应用。
+  void ensureUclawCloudAccount(gatewayManager).catch(() => {});
 
   loadMainWindow(window);
 
