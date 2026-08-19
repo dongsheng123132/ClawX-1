@@ -4,6 +4,7 @@ import path from 'path';
 import type { GatewayLaunchContext } from './config-sync';
 import type { GatewayLifecycleState } from './process-policy';
 import { logger } from '../utils/logger';
+import { getOpenClawPortableEnv } from '../utils/paths';
 import { appendNodeRequireToNodeOptions } from '../utils/paths';
 
 const GATEWAY_FETCH_PRELOAD_SOURCE = `'use strict';
@@ -133,6 +134,13 @@ export async function launchGatewayProcess(options: {
   const lastSpawnSummary = `mode=${mode}, entry="${entryScript}", args="${options.sanitizeSpawnArgs(gatewayArgs).join(' ')}", cwd="${openclawDir}"`;
 
   const runtimeEnv = buildGatewayRuntimeEnv(forkEnv);
+
+  // 🔴 便携模式：把 OPENCLAW_HOME / OPENCLAW_STATE_DIR 注入子进程。
+  //
+  // 内置的 OpenClaw runtime 自己会去解析 `~/.openclaw` —— 不注入的话它读写的是
+  // **宿主机**的用户目录：U 盘上看不到自己的会话，却能看到（并污染）这台电脑
+  // 主人的数据。Electron 侧的 userData 重定向管不到子进程，必须显式传。
+  Object.assign(runtimeEnv, getOpenClawPortableEnv());
 
   // Disable OpenClaw's mDNS/Bonjour gateway advertiser unconditionally.
   //

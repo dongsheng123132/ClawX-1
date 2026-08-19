@@ -14,7 +14,7 @@ import {
 import { spawn, type ForkOptions } from 'node:child_process';
 import { homedir } from 'node:os';
 import { delimiter, join, dirname } from 'node:path';
-import { getOpenClawDir, getOpenClawEntryPath } from './paths';
+import { getOpenClawDir, getOpenClawEntryPath, getOpenClawPortableEnv } from './paths';
 import { logger } from './logger';
 
 // ── Quoting helpers ──────────────────────────────────────────────────────────
@@ -189,7 +189,7 @@ export function getOpenClawCliSpawnSpec(): OpenClawCliSpawnSpec {
     return {
       command: process.execPath,
       args: [entryPath],
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      env: { ...process.env, ...getOpenClawPortableEnv(), ELECTRON_RUN_AS_NODE: '1' },
     };
   }
 
@@ -225,6 +225,8 @@ export function getOpenClawEmbeddedForkSpec(args: string[] = []): OpenClawEmbedd
   const { execPath, electronRunAsNode } = getOpenClawEmbeddedExecPath();
   const env: NodeJS.ProcessEnv = {
     ...process.env,
+    // 便携：CLI 也是 OpenClaw runtime
+    ...getOpenClawPortableEnv(),
     OPENCLAW_NO_RESPAWN: '1',
     OPENCLAW_EMBEDDED_IN: 'ClawX',
     OPENCLAW_EXEC_SHELL_SNAPSHOT: '0',
@@ -377,7 +379,7 @@ function ensureWindowsCliOnPath(): Promise<'updated' | 'already-present'> {
         cliDir,
       ],
       {
-        env: process.env,
+        env: { ...process.env, ...getOpenClawPortableEnv() },
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
       },
@@ -510,6 +512,7 @@ export function generateCompletionCache(): void {
   const child = spawn(execPath, [entryPath, 'completion', '--write-state'], {
     env: {
       ...process.env,
+      ...getOpenClawPortableEnv(),
       ELECTRON_RUN_AS_NODE: '1',
       OPENCLAW_NO_RESPAWN: '1',
       OPENCLAW_EMBEDDED_IN: 'ClawX',
@@ -547,6 +550,7 @@ export function installCompletionToProfile(): void {
     {
       env: {
         ...process.env,
+        ...getOpenClawPortableEnv(),
         ELECTRON_RUN_AS_NODE: '1',
         OPENCLAW_NO_RESPAWN: '1',
         OPENCLAW_EMBEDDED_IN: 'ClawX',

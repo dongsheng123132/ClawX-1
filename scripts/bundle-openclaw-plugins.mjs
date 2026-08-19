@@ -9,7 +9,6 @@
  *   - @wecom/wecom-openclaw-plugin -> build/openclaw-plugins/wecom
  *   - @openclaw/discord -> build/openclaw-plugins/discord
  *   - @openclaw/qqbot -> build/openclaw-plugins/qqbot
- *   - @openclaw/whatsapp -> build/openclaw-plugins/whatsapp
  *   - @tencent-weixin/openclaw-weixin -> build/openclaw-plugins/openclaw-weixin
  *
  * The output plugin directory contains:
@@ -44,7 +43,6 @@ const PLUGINS = [
   { npmName: '@larksuite/openclaw-lark', pluginId: 'feishu-openclaw-plugin' },
   { npmName: '@openclaw/discord', pluginId: 'discord' },
   { npmName: '@openclaw/qqbot', pluginId: 'qqbot' },
-  { npmName: '@openclaw/whatsapp', pluginId: 'whatsapp' },
   { npmName: '@tencent-weixin/openclaw-weixin', pluginId: 'openclaw-weixin' },
 ];
 

@@ -5,7 +5,7 @@ import { join } from 'path';
 import { PORTS } from './config';
 import { prependPathEntry } from './env-path';
 import { logger } from './logger';
-import { getOpenClawConfigDir, getOpenClawDir, getOpenClawEntryPath } from './paths';
+import { getOpenClawConfigDir, getOpenClawDir, getOpenClawEntryPath, getOpenClawPortableEnv} from './paths';
 import { getSetting } from './store';
 import { getUvMirrorEnv } from './uv-env';
 
@@ -156,6 +156,8 @@ async function approveViaOpenClawCli(requestId: string, _port: number): Promise<
       env: {
         ...baseEnv,
         ...uvEnv,
+        // 便携：不注入会去读宿主机 ~/.openclaw
+        ...getOpenClawPortableEnv(),
         OPENCLAW_NO_RESPAWN: '1',
         OPENCLAW_EMBEDDED_IN: 'ClawX',
       } as NodeJS.ProcessEnv,

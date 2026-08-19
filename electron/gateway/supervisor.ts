@@ -1,7 +1,7 @@
 import { app, utilityProcess } from 'electron';
 import path from 'path';
 import { existsSync } from 'fs';
-import { getOpenClawDir, getOpenClawEntryPath } from '../utils/paths';
+import { getOpenClawDir, getOpenClawEntryPath, getOpenClawPortableEnv} from '../utils/paths';
 import { getUvMirrorEnv } from '../utils/uv-env';
 import { isPythonReady, setupManagedPython } from '../utils/uv-setup';
 import { logger } from '../utils/logger';
@@ -298,7 +298,8 @@ export async function runOpenClawDoctorRepair(): Promise<boolean> {
     const child = utilityProcess.fork(entryScript, doctorArgs, {
       cwd: openclawDir,
       stdio: 'pipe',
-      env: forkEnv as NodeJS.ProcessEnv,
+      // 便携：doctor 也是 OpenClaw runtime，不注入就会去读宿主机 ~/.openclaw
+      env: { ...forkEnv, ...getOpenClawPortableEnv() } as NodeJS.ProcessEnv,
     });
 
     let settled = false;

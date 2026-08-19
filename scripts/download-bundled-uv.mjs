@@ -1,6 +1,7 @@
 #!/usr/bin/env zx
 
 import 'zx/globals';
+import { getOrDownloadCachedFile } from './package-resource-cache.mjs';
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const UV_VERSION = '0.10.0';
@@ -51,7 +52,6 @@ async function setupTarget(id) {
 
   const targetDir = path.join(OUTPUT_BASE, id);
   const tempDir = path.join(ROOT_DIR, 'temp_uv_extract');
-  const archivePath = path.join(ROOT_DIR, target.filename);
   const downloadUrl = `${BASE_URL}/${target.filename}`;
 
   echo(chalk.blue`\n📦 Setting up uv for ${id}...`);
@@ -63,12 +63,23 @@ async function setupTarget(id) {
   await fs.ensureDir(tempDir);
 
   try {
-    // Download
-    echo`⬇️ Downloading: ${downloadUrl}`;
-    const response = await fetch(downloadUrl);
-    if (!response.ok) throw new Error(`Failed to download: ${response.statusText}`);
-    const buffer = await response.arrayBuffer();
-    await fs.writeFile(archivePath, Buffer.from(buffer));
+    // Download/cache
+    const archive = await getOrDownloadCachedFile({
+      url: downloadUrl,
+      rootDir: ROOT_DIR,
+      namespace: 'uv',
+      version: UV_VERSION,
+      filename: target.filename,
+    });
+    const archivePath = archive.path;
+    if (archive.source === 'cache') {
+      echo(chalk.cyan`📦 Using cached uv archive: ${archivePath}`);
+    } else if (archive.source === 'stale-cache') {
+      echo(chalk.yellow`⚠️  Download failed; using stale cached uv archive: ${archivePath}`);
+      echo(chalk.yellow`   ${archive.warning}`);
+    } else {
+      echo(chalk.green`⬇️ Cached uv archive: ${archivePath}`);
+    }
 
     // Extract
     echo`📂 Extracting...`;
@@ -110,7 +121,6 @@ async function setupTarget(id) {
     echo(chalk.green`✅ Success: ${destBin}`);
   } finally {
     // Cleanup
-    await fs.remove(archivePath);
     await fs.remove(tempDir);
   }
 }

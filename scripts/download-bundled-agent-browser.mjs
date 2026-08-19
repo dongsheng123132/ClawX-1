@@ -68,8 +68,24 @@ async function setupTarget(id) {
   echo(`   asset:  ${target.asset}${reusesX64 ? ' (no native arm64 asset; reusing win32-x64)' : ''}`);
   echo(`   dest:   ${destBin}`);
 
-  // Only remove our own binary, not the entire directory, to avoid deleting
-  // uv / node binaries placed by other download scripts.
+  // Package resource cache policy: restore from .cache/agent-browser first.
+  // GitHub releases are unreachable from CN networks without a proxy, and the
+  // packaging pipeline consumes resources/bin between runs, so a hard
+  // re-download on every package run makes packaging flaky.
+  const cachedBin = path.join(OUTPUT_BASE, '..', '..', '.cache', 'agent-browser', target.asset);
+  if (!process.argv.includes('--force') && !(await fs.pathExists(destBin)) && await fs.pathExists(cachedBin)) {
+    await fs.ensureDir(targetDir);
+    await fs.copy(cachedBin, destBin);
+    echo(chalk.green(`   ✅ Restored ${id} from package cache`));
+  }
+  if (!process.argv.includes('--force') && await fs.pathExists(destBin)) {
+    const { size: existingSize } = await fs.stat(destBin);
+    if (existingSize > 1024 * 1024) {
+      echo(chalk.green(`   ✅ Reusing existing ${id}: ${formatBytes(existingSize)} (pass --force to re-download)`));
+      installed.push({ id, asset: target.asset, dest: destBin, size: existingSize });
+      return;
+    }
+  }
   if (await fs.pathExists(destBin)) {
     await fs.remove(destBin);
   }
