@@ -6,7 +6,11 @@ import { getProviderService } from './providers/provider-service';
 import { syncDefaultProviderToRuntime } from './providers/provider-runtime-sync';
 import { UCLAW_CLOUD_DEFAULT_API_BASE } from './providers/uclaw-cloud-endpoint';
 import { fetchAvailableModelIds } from './providers/uclaw-cloud-catalog';
-import { resolveOfferedModelIds } from './providers/uclaw-cloud-curation';
+import {
+  fallbackCuratedModels,
+  fetchCuratedModels,
+  resolveOfferedModelIds,
+} from './providers/uclaw-cloud-curation';
 import { adoptDeviceKey, ensureDeviceKey, rotateDeviceKey } from './uclaw-device-wallet';
 
 /**
@@ -25,18 +29,20 @@ const UCLAW_CLOUD_DEFAULT_MODEL = 'deepseek-v4-flash';
 const UCLAW_CLOUD_DEFAULT_FALLBACKS = ['deepseek-chat', 'qwen-plus', 'qwen-turbo'];
 
 /**
- * 聊天框里能选哪些模型 = **策展清单 ∩ 服务端目录**，保持策展顺序。
+ * 聊天框里能选哪些模型 = **策展 ∩ 服务端目录**，保持策展顺序。
  *
- *   能调什么  →  /v1/models（uclaw-cloud-catalog.ts）—— 不自己攒清单
- *   推荐哪几个 →  uclaw-cloud-curation.ts —— 只存 id
+ *   推荐哪几个 →  虾盘云注册表的 featured（拉不到用内置兜底）
+ *   能调什么   →  /v1/models —— 不自己攒清单
  *
- * 目录问不到时原样用策展清单：宁可多列一个暂时调不通的，
+ * 两处都拉不到时退回兜底清单原样展示：宁可多列一个暂时调不通的，
  * 也别因为一次网络抖动把用户买过的模型从界面上抹掉。
  */
 async function offeredModelIds(apiKey: string): Promise<string[]> {
+  const curated = (await fetchCuratedModels(resolveApiOrigin())) ?? fallbackCuratedModels();
   const available = await fetchAvailableModelIds(apiKey);
-  return resolveOfferedModelIds(available);
+  return resolveOfferedModelIds(curated.chat, available);
 }
+
 const NETWORK_TIMEOUT_MS = 10_000;
 
 export type UclawBalance = {
