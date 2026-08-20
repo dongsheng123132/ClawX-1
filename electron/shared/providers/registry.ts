@@ -203,15 +203,14 @@ export const PROVIDER_DEFINITIONS: ProviderDefinition[] = [
     // U-Claw 薄壳：内置的虾盘云聚合网关。key 由设备钱包签发，
     // 不可从 provider 设置里删除或改写。
     //
-    // 模型清单**顺序即展示顺序** —— 首推的排最前。要调推荐、增删模型，
-    // 只动下面这个 models 数组（uclaw-cloud-account.ts 从这里取，不另存一份）。
+    // 这里**故意不写 models 清单**。三件事、三个源，别混：
     //
-    // 注意：聊天框下拉显示的是**模型 id**（和上游所有 provider 一致，
-    // 见 model-options.ts 的 formatConfiguredModelLabel），name 不在那儿露面。
+    //   这把 key 能调什么   →  /v1/models
+    //   多贵                →  /api/pricing（查不到就不显示价格，不许估）
+    //   推荐哪几个、什么顺序 →  providers/uclaw-cloud-curation.ts（只存 id）
     //
-    // ⚠️ contextWindow / cost 先留空：写错会直接影响 OpenClaw 的压缩预算
-    // 和费用显示，宁可让它按 id 推断，也不要填一个我没核实过的数字。
-    // 拿到虾盘云的正式规格后再补。
+    // 在注册表里存 label / 价格 / 上下文长度，就一定会和服务端漂 ——
+    // 而漂掉的那份永远是我们这份。
     id: 'uclaw-cloud',
     name: '虾盘云',
     icon: '🦞',
@@ -231,13 +230,6 @@ export const PROVIDER_DEFINITIONS: ProviderDefinition[] = [
       baseUrl: 'https://api.u-claw.org/v1',
       api: 'openai-completions',
       apiKeyEnv: 'UCLAW_CLOUD_API_KEY',
-      models: [
-        { id: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash', input: ['text'] },
-        { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', input: ['text'] },
-        { id: 'deepseek-chat', name: 'DeepSeek Chat', input: ['text'] },
-        { id: 'qwen-plus', name: 'Qwen Plus', input: ['text'] },
-        { id: 'qwen-turbo', name: 'Qwen Turbo', input: ['text'] },
-      ],
     },
   },
   {

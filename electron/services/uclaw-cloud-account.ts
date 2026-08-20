@@ -5,6 +5,8 @@ import type { ProviderAccount } from '../shared/providers/types';
 import { getProviderService } from './providers/provider-service';
 import { syncDefaultProviderToRuntime } from './providers/provider-runtime-sync';
 import { UCLAW_CLOUD_DEFAULT_API_BASE } from './providers/uclaw-cloud-endpoint';
+import { fetchAvailableModelIds } from './providers/uclaw-cloud-catalog';
+import { resolveOfferedModelIds } from './providers/uclaw-cloud-curation';
 import { adoptDeviceKey, ensureDeviceKey, rotateDeviceKey } from './uclaw-device-wallet';
 
 /**
@@ -23,18 +25,17 @@ const UCLAW_CLOUD_DEFAULT_MODEL = 'deepseek-v4-flash';
 const UCLAW_CLOUD_DEFAULT_FALLBACKS = ['deepseek-chat', 'qwen-plus', 'qwen-turbo'];
 
 /**
- * 聊天框里能选的模型清单 —— **从 provider 注册表取**，这里不另存一份
- * （两份清单必然漂移）。顺序即展示顺序，首推的排最前。
+ * 聊天框里能选哪些模型 = **策展清单 ∩ 服务端目录**，保持策展顺序。
  *
- * 要增删改推荐模型：动 `electron/shared/providers/registry.ts` 里
- * uclaw-cloud 条目的 `providerConfig.models`，一处即可。
+ *   能调什么  →  /v1/models（uclaw-cloud-catalog.ts）—— 不自己攒清单
+ *   推荐哪几个 →  uclaw-cloud-curation.ts —— 只存 id
  *
- * 和 fallbackModels 不是一回事：那个是 gateway 内部故障降级用的，用户看不见。
+ * 目录问不到时原样用策展清单：宁可多列一个暂时调不通的，
+ * 也别因为一次网络抖动把用户买过的模型从界面上抹掉。
  */
-function offeredModelIds(): string[] {
-  const models = getProviderDefinition(UCLAW_CLOUD_PROVIDER_ID)?.providerConfig?.models ?? [];
-  const ids = models.map((entry) => entry.id).filter(Boolean);
-  return ids.length > 0 ? ids : [UCLAW_CLOUD_DEFAULT_MODEL];
+async function offeredModelIds(apiKey: string): Promise<string[]> {
+  const available = await fetchAvailableModelIds(apiKey);
+  return resolveOfferedModelIds(available);
 }
 const NETWORK_TIMEOUT_MS = 10_000;
 
@@ -80,7 +81,7 @@ function tokenCount(value: unknown): number | undefined {
   return Math.max(0, Math.round(numeric));
 }
 
-function buildUclawCloudAccount(): ProviderAccount {
+function buildUclawCloudAccount(offered: string[]): ProviderAccount {
   const definition = getProviderDefinition(UCLAW_CLOUD_PROVIDER_ID);
   const now = new Date().toISOString();
   return {
@@ -91,7 +92,7 @@ function buildUclawCloudAccount(): ProviderAccount {
     baseUrl: process.env.UCLAW_API_BASE_URL?.trim() || UCLAW_CLOUD_DEFAULT_API_BASE,
     model: UCLAW_CLOUD_DEFAULT_MODEL,
     fallbackModels: [...UCLAW_CLOUD_DEFAULT_FALLBACKS],
-    metadata: { customModels: offeredModelIds() },
+    metadata: { customModels: offered },
     enabled: true,
     isDefault: false,
     createdAt: now,
@@ -104,7 +105,7 @@ async function applyKeyToProvider(apiKey: string, gatewayManager?: GatewayManage
   if (!apiKey) return;
   const providerService = getProviderService();
   const existing = await providerService.getAccount(UCLAW_CLOUD_PROVIDER_ID);
-  const account = buildUclawCloudAccount();
+  const account = buildUclawCloudAccount(await offeredModelIds(apiKey));
 
   if (existing) {
     // 用户在虾粮中心里换过模型的话要保住，不能每次启动给他改回默认。
