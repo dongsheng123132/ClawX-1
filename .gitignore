@@ -48,6 +48,7 @@ tests/fixtures/transcripts/
 # Cache
 .cache/
 .turbo/
+.tmp-tests/
 *.tsbuildinfo
 
 # Electron

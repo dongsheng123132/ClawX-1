@@ -39,6 +39,10 @@ function resolveSnapshotDir(stateDir: string): string {
   return join(stateDir, 'backups', `clawx-${UPGRADE_ID}-pre-migration`);
 }
 
+function toPortableRelativePath(path: string): string {
+  return path.replace(/\\/g, '/');
+}
+
 async function isCopyableRegularFile(path: string): Promise<boolean> {
   try {
     const info = await lstat(path);
@@ -170,7 +174,7 @@ export async function ensureOpenClaw2026_7_1UpgradeSnapshot(
       join(stateDir, 'openclaw.sqlite'),
       join(stateDir, 'state', 'openclaw.sqlite'),
     ]) {
-      const relativeDatabase = relative(stateDir, databasePath);
+      const relativeDatabase = toPortableRelativePath(relative(stateDir, databasePath));
       for (const suffix of ['', '-wal', '-shm']) {
         await copyFileIfPresent(
           `${databasePath}${suffix}`,
@@ -187,7 +191,9 @@ export async function ensureOpenClaw2026_7_1UpgradeSnapshot(
       (name) => AGENT_AUTH_BASENAMES.has(name),
     );
 
-    const files = copiedDestinations.map((path) => relative(tempDir, path)).sort();
+    const files = copiedDestinations
+      .map((path) => toPortableRelativePath(relative(tempDir, path)))
+      .sort();
     await writeFile(join(tempDir, 'snapshot.json'), `${JSON.stringify({
       upgrade: UPGRADE_ID,
       createdAt: new Date().toISOString(),

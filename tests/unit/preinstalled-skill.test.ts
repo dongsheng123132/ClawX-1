@@ -27,6 +27,7 @@ vi.mock('os', async () => {
 vi.mock('@electron/utils/paths', () => ({
   getOpenClawDir: () => '/runtime/openclaw',
   getOpenClawResolvedDir: () => '/runtime/openclaw',
+  getOpenClawSkillsDir: () => join(state.homeDir, '.openclaw', 'skills'),
   getResourcesDir: () => state.resourcesDir,
   resolveOpenClawConfigPath: () => join(state.homeDir, '.openclaw', 'openclaw.json'),
 }));

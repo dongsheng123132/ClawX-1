@@ -19,11 +19,12 @@ describe('openclaw bundle config', () => {
       electron: '40.10.6',
       '@openclaw/discord': '2026.7.1',
       '@openclaw/qqbot': '2026.7.1',
-      '@openclaw/whatsapp': '2026.7.1',
       '@soimy/dingtalk': '3.6.6',
       '@wecom/wecom-openclaw-plugin': '2026.7.2',
       '@larksuite/openclaw-lark': '2026.7.9',
     });
+    expect(packageJson.devDependencies?.['@openclaw/whatsapp']).toBeUndefined();
+    expect(packageJson.devDependencies?.['@whiskeysockets/baileys']).toBeUndefined();
 
     const nodeDownloadScript = readFileSync(
       resolve(process.cwd(), 'scripts/download-bundled-node.mjs'),
@@ -73,12 +74,8 @@ describe('openclaw bundle config', () => {
   it('includes Electron runtime-only packages needed in packaged builds', async () => {
     const { ELECTRON_MAIN_RUNTIME_PACKAGES, EXTRA_BUNDLED_PACKAGES } = await import('../../scripts/openclaw-bundle-config.mjs');
 
-    expect(ELECTRON_MAIN_RUNTIME_PACKAGES).toEqual([
-      '@whiskeysockets/baileys',
-      'qrcode-terminal',
-    ]);
+    expect(ELECTRON_MAIN_RUNTIME_PACKAGES).toEqual(['qrcode-terminal']);
     expect(EXTRA_BUNDLED_PACKAGES).toEqual(expect.arrayContaining([
-      '@whiskeysockets/baileys',
       '@larksuiteoapi/node-sdk',
       '@grammyjs/runner',
       '@grammyjs/transformer-throttler',
@@ -94,6 +91,7 @@ describe('openclaw bundle config', () => {
       'playwright-core',
       'qrcode-terminal',
     ]));
+    expect(EXTRA_BUNDLED_PACKAGES).not.toContain('@whiskeysockets/baileys');
     const packageJson = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')) as {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;

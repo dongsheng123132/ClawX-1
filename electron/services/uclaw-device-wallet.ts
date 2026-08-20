@@ -73,6 +73,8 @@ export function createMemoryDeviceWalletStore(initial?: Partial<DeviceWalletStat
 }
 
 let persistentStorePromise: Promise<DeviceWalletStore> | null = null;
+let persistentEnsurePromise: Promise<WalletResult> | null = null;
+const ensurePromisesByStore = new WeakMap<DeviceWalletStore, Promise<WalletResult>>();
 
 async function createPersistentDeviceWalletStore(): Promise<DeviceWalletStore> {
   const Store = (await import('electron-store')).default;
@@ -176,7 +178,32 @@ export type WalletDeps = {
  * **绝不抛异常**：拿不到凭证时返回空串，调用方照旧放行（用户还能手动配模型）。
  * 一个联网抖动不该让 ClawX 起不来。
  */
-export async function ensureDeviceKey(deps: WalletDeps = {}): Promise<WalletResult> {
+export function ensureDeviceKey(deps: WalletDeps = {}): Promise<WalletResult> {
+  // C4：首启可能被状态页、模型页和 Gateway 启动链并发触发。它们必须共用
+  // 同一次收敛，否则会同时 bind：成功的那次可能被后到的失败/空状态覆盖。
+  // 显式注入 store 的测试/调用方按 store 去重；生产持久化路径用单例去重。
+  if (deps.store) {
+    const running = ensurePromisesByStore.get(deps.store);
+    if (running) return running;
+
+    const task = doEnsureDeviceKey(deps).finally(() => {
+      if (ensurePromisesByStore.get(deps.store!) === task) {
+        ensurePromisesByStore.delete(deps.store!);
+      }
+    });
+    ensurePromisesByStore.set(deps.store, task);
+    return task;
+  }
+
+  if (persistentEnsurePromise) return persistentEnsurePromise;
+  const task = doEnsureDeviceKey(deps).finally(() => {
+    if (persistentEnsurePromise === task) persistentEnsurePromise = null;
+  });
+  persistentEnsurePromise = task;
+  return task;
+}
+
+async function doEnsureDeviceKey(deps: WalletDeps): Promise<WalletResult> {
   const fetchImpl = deps.fetch ?? fetch;
   const verify = deps.verifyKey ?? defaultVerifyKey;
 

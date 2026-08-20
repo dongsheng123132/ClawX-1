@@ -34,6 +34,10 @@
 
 ---
 
+> **U-Claw 便携薄壳**：本仓库从上游最新稳定版 **ClawX v0.5.4** 干净构建，只增加 Windows 便携模式、虾盘云设备钱包、一键充值和默认作图接入。旧的硬件指纹/授权系统没有保留。设备钱包的 Key 共享与轮换规则见 [docs/device-wallet.md](docs/device-wallet.md)。
+
+Windows 便携构建：`pnpm run init` 后运行 `pnpm package:win:portable`，产物位于 `release/win-unpacked`。首次测试请在干净电脑或真实 U 盘上进行，确认钱包文件只出现在产物自己的 `data/clawx-state` 中。
+
 ## 概述
 
 **ClawX** 是连接强大 AI 智能体与普通用户之间的桥梁。基于 [OpenClaw](https://github.com/OpenClaw) 构建，它将命令行式的 AI 编排转变为易用、美观的桌面体验——无需使用终端。

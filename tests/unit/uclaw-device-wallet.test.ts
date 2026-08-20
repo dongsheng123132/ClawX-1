@@ -69,6 +69,29 @@ describe('ensureDeviceKey', () => {
     expect(calls).toEqual([]);
   });
 
+  it('并发首启只 bind 一次，不能让两次收敛互相覆盖', async () => {
+    const store = createMemoryDeviceWalletStore();
+    let bindCalls = 0;
+    const fetchImpl = (async () => {
+      bindCalls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ walletId: 'wal_once', apiKey: 'sk-only-once' }),
+      } as Response;
+    }) as typeof fetch;
+
+    const [first, second] = await Promise.all([
+      ensureDeviceKey({ store, fetch: fetchImpl, verifyKey: alwaysValid }),
+      ensureDeviceKey({ store, fetch: fetchImpl, verifyKey: alwaysValid }),
+    ]);
+
+    expect(first).toEqual(second);
+    expect(first.apiKey).toBe('sk-only-once');
+    expect(bindCalls).toBe(1);
+  });
+
   it('网络不通时**不抛异常** —— 一个联网抖动不该让 ClawX 起不来', async () => {
     const store = createMemoryDeviceWalletStore();
 

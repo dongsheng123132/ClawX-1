@@ -4,11 +4,10 @@ import 'zx/globals';
 import { getOrDownloadCachedFile } from './package-resource-cache.mjs';
 
 const ROOT_DIR = path.resolve(__dirname, '..');
-// Must be >= 22.19.0: the bundled openclaw runtime (and the generated
-// gateway-bundle.mjs) uses TC39 Explicit Resource Management (`using`),
-// which Node only parses from 22.19+. A lower version makes the packaged
-// Gateway fail with `SyntaxError: Unexpected token ')'` on cold start.
-const NODE_VERSION = '22.20.0';
+// Must be >= 22.22.3: besides parsing TC39 Explicit Resource Management,
+// OpenClaw requires a Node build with a WAL-reset-safe SQLite runtime.
+// Node 22.20.0 is rejected at startup because its embedded SQLite is unsafe.
+const NODE_VERSION = '22.22.3';
 const BASE_URL = `https://nodejs.org/dist/v${NODE_VERSION}`;
 const OUTPUT_BASE = path.join(ROOT_DIR, 'resources', 'bin');
 

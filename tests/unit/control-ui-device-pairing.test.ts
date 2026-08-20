@@ -13,6 +13,7 @@ vi.mock('@electron/utils/paths', () => ({
   getOpenClawConfigDir: () => '/tmp/openclaw',
   getOpenClawDir: () => '/tmp/openclaw/pkg',
   getOpenClawEntryPath: () => '/tmp/openclaw/pkg/openclaw.mjs',
+  getOpenClawPortableEnv: () => ({}),
 }));
 
 import {

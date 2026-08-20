@@ -25,6 +25,7 @@ vi.mock('@electron/utils/agent-config', () => ({
 
 vi.mock('@electron/utils/paths', () => ({
   expandPath: (value: string) => value,
+  getPersonalAgentsDir: () => join(homedirMock(), '.agents'),
   getOpenClawSkillsDir: () => getOpenClawSkillsDirMock(),
   getOpenClawResolvedDir: () => getOpenClawResolvedDirMock(),
 }));

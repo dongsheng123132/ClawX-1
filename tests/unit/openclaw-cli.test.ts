@@ -44,6 +44,7 @@ vi.mock('electron', () => ({
 vi.mock('@electron/utils/paths', () => ({
   getOpenClawDir: () => '/tmp/openclaw',
   getOpenClawEntryPath: () => mockedEntryPath,
+  getOpenClawPortableEnv: () => ({}),
 }));
 
 function setResourcesPath(resourcesPath: string | undefined) {

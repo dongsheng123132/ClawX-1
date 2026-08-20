@@ -5,6 +5,13 @@
 import { vi } from 'vitest';
 import '@testing-library/jest-dom';
 
+// The desktop/U-Claw launch shell may export host OpenClaw paths globally.
+// Unit tests must never read or write that live state; tests that exercise
+// explicit overrides set their own isolated values after this setup runs.
+for (const key of ['OPENCLAW_HOME', 'OPENCLAW_STATE_DIR', 'OPENCLAW_CONFIG_PATH']) {
+  delete process.env[key];
+}
+
 // Provide a minimal `electron` mock so tests that transitively import
 // main-process code (logger, store, etc.) don't blow up when the Electron
 // binary is not present (e.g. CI with ELECTRON_SKIP_BINARY_DOWNLOAD=1).
