@@ -6,6 +6,7 @@ import { getProviderService } from './providers/provider-service';
 import { syncDefaultProviderToRuntime } from './providers/provider-runtime-sync';
 import { UCLAW_CLOUD_DEFAULT_API_BASE } from './providers/uclaw-cloud-endpoint';
 import { fetchAvailableModelIds } from './providers/uclaw-cloud-catalog';
+import { ensureUclawCloudImageDefaults } from './providers/uclaw-cloud-image-defaults';
 import {
   fallbackCuratedModels,
   fetchCuratedModels,
@@ -37,10 +38,9 @@ const UCLAW_CLOUD_DEFAULT_FALLBACKS = ['deepseek-chat', 'qwen-plus', 'qwen-turbo
  * 两处都拉不到时退回兜底清单原样展示：宁可多列一个暂时调不通的，
  * 也别因为一次网络抖动把用户买过的模型从界面上抹掉。
  */
-async function offeredModelIds(apiKey: string): Promise<string[]> {
-  const curated = (await fetchCuratedModels(resolveApiOrigin())) ?? fallbackCuratedModels();
+async function offeredModelIds(apiKey: string, curatedChat: string[]): Promise<string[]> {
   const available = await fetchAvailableModelIds(apiKey);
-  return resolveOfferedModelIds(curated.chat, available);
+  return resolveOfferedModelIds(curatedChat, available);
 }
 
 const NETWORK_TIMEOUT_MS = 10_000;
@@ -111,7 +111,8 @@ async function applyKeyToProvider(apiKey: string, gatewayManager?: GatewayManage
   if (!apiKey) return;
   const providerService = getProviderService();
   const existing = await providerService.getAccount(UCLAW_CLOUD_PROVIDER_ID);
-  const account = buildUclawCloudAccount(await offeredModelIds(apiKey));
+  const curated = (await fetchCuratedModels(resolveApiOrigin())) ?? fallbackCuratedModels();
+  const account = buildUclawCloudAccount(await offeredModelIds(apiKey, curated.chat));
 
   if (existing) {
     // 用户在虾粮中心里换过模型的话要保住，不能每次启动给他改回默认。
@@ -145,6 +146,13 @@ async function applyKeyToProvider(apiKey: string, gatewayManager?: GatewayManage
 
   await providerService.setDefaultAccount(UCLAW_CLOUD_PROVIDER_ID);
   await syncDefaultProviderToRuntime(UCLAW_CLOUD_PROVIDER_ID, gatewayManager);
+
+  // image_generate 用独立的 OpenAI Images 兼容端点，和聊天 provider 无关。
+  // best-effort：配不上不影响聊天。
+  await ensureUclawCloudImageDefaults(apiKey, {
+    apiBaseUrl: account.baseUrl,
+    model: curated.image,
+  });
 }
 
 /**
