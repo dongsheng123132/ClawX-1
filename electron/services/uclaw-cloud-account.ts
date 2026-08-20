@@ -21,6 +21,19 @@ import { adoptDeviceKey, ensureDeviceKey, rotateDeviceKey } from './uclaw-device
 const UCLAW_CLOUD_PROVIDER_ID = 'uclaw-cloud';
 const UCLAW_CLOUD_DEFAULT_MODEL = 'deepseek-v4-flash';
 const UCLAW_CLOUD_DEFAULT_FALLBACKS = ['deepseek-chat', 'qwen-plus', 'qwen-turbo'];
+
+/**
+ * 虾粮中心里展示给用户挑的模型清单，**顺序就是展示顺序** —— 首推的排前面。
+ *
+ * 和 fallbackModels 不是一回事：那个是 gateway 内部故障降级用的，用户看不见；
+ * 这个是聊天框模型下拉里真正能选的。
+ */
+const UCLAW_CLOUD_OFFERED_MODELS = [
+  'deepseek-v4-flash',
+  'deepseek-chat',
+  'qwen-plus',
+  'qwen-turbo',
+];
 const NETWORK_TIMEOUT_MS = 10_000;
 
 export type UclawBalance = {
@@ -76,6 +89,7 @@ function buildUclawCloudAccount(): ProviderAccount {
     baseUrl: process.env.UCLAW_API_BASE_URL?.trim() || UCLAW_CLOUD_DEFAULT_API_BASE,
     model: UCLAW_CLOUD_DEFAULT_MODEL,
     fallbackModels: [...UCLAW_CLOUD_DEFAULT_FALLBACKS],
+    metadata: { customModels: [...UCLAW_CLOUD_OFFERED_MODELS] },
     enabled: true,
     isDefault: false,
     createdAt: now,
@@ -95,6 +109,14 @@ async function applyKeyToProvider(apiKey: string, gatewayManager?: GatewayManage
     account.model = existing.model || account.model;
     if (existing.fallbackModels?.length) {
       account.fallbackModels = [...existing.fallbackModels];
+    }
+    // 清单每次按最新推荐重置（新增模型能随版本铺开），但用户当前选中的
+    // 那个必须留在里面 —— 否则下拉里看不到它，选择就悬空了。
+    if (account.model && !account.metadata?.customModels?.includes(account.model)) {
+      account.metadata = {
+        ...account.metadata,
+        customModels: [account.model, ...(account.metadata?.customModels ?? [])],
+      };
     }
     await providerService.updateAccount(UCLAW_CLOUD_PROVIDER_ID, account, apiKey);
   } else {
