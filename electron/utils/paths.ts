@@ -61,9 +61,11 @@ export function getPortableDataDir(): string {
  */
 export function getOpenClawPortableEnv(): Record<string, string> {
   if (!isPortableMode()) return {};
+  const stateDir = getOpenClawConfigDir();
   return {
     OPENCLAW_HOME: getPortableDataDir(),
-    OPENCLAW_STATE_DIR: getOpenClawConfigDir(),
+    OPENCLAW_STATE_DIR: stateDir,
+    OPENCLAW_CONFIG_PATH: join(stateDir, 'openclaw.json'),
   };
 }
 
@@ -121,12 +123,22 @@ export function getOpenClawConfigDir(): string {
 }
 
 export function resolveOpenClawStateDir(env: NodeJS.ProcessEnv = process.env): string {
+  // Portable containment is authoritative. A machine-wide OPENCLAW_STATE_DIR
+  // belongs to the host installation and must never redirect a USB build away
+  // from its own data directory.
+  if (isPortableMode()) {
+    return resolve(getOpenClawConfigDir());
+  }
   const configured = env.OPENCLAW_STATE_DIR?.trim();
-  // 便携模式下没显式配 env 时也要落在 U 盘上，不能回落到用户主目录。
   return resolve(expandPath(configured || getOpenClawConfigDir()));
 }
 
 export function resolveOpenClawConfigPath(env: NodeJS.ProcessEnv = process.env): string {
+  // Same boundary as resolveOpenClawStateDir(): ignore a host-level explicit
+  // config path once portable mode is active.
+  if (isPortableMode()) {
+    return join(resolveOpenClawStateDir(env), 'openclaw.json');
+  }
   const configured = env.OPENCLAW_CONFIG_PATH?.trim();
   return resolve(expandPath(configured || join(resolveOpenClawStateDir(env), 'openclaw.json')));
 }

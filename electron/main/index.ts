@@ -12,6 +12,7 @@ import { HostApiRegistry } from './ipc/host-invoke';
 import { createTray } from './tray';
 import { createMenu } from './menu';
 import { installEditContextMenu } from './edit-context-menu';
+import { getDataDir, isPortableMode } from '../utils/paths';
 import { registerZoomShortcuts } from './zoom-shortcuts';
 
 import { appUpdater, registerUpdateHandlers } from './updater';
@@ -68,6 +69,22 @@ if (requestedRemoteDebuggingPort) {
 
 if (isE2EMode && requestedUserDataDir) {
   app.setPath('userData', requestedUserDataDir);
+}
+
+// 🔴 便携模式：把 Electron 的 userData 改道到 <appRoot>/data/clawx-state。
+//
+// **必须在 app.whenReady() 之前、任何窗口和 electron-store 创建之前**做 ——
+// electron-store 在构造时就把路径定死了，晚一步就写到宿主机去。
+//
+// 不做这一句的后果（实测踩过）：utils/paths.ts 的便携 helper 都对，但没人调
+// app.setPath，于是 ClawX 自己的状态 —— **包括带 API key 的 uclaw-device.json**
+// —— 全落进 %APPDATA%/ClawX。U 盘上看不到自己的钱包，却在每台插过的电脑上
+// 留一份能花钱的凭证。
+//
+// 教训：便携层不只是「提供路径 helper」，还得有人真的去用它。
+// 同类漏法这是第二次（第一次是 Gateway 子进程没拿到 OPENCLAW_* env）。
+if (!isE2EMode && isPortableMode()) {
+  app.setPath('userData', getDataDir());
 }
 
 // On Linux, set CHROME_DESKTOP so Chromium can find the correct .desktop file.
