@@ -14,7 +14,6 @@ import { toast } from 'sonner';
 import { useSettingsStore } from '@/stores/settings';
 import { useGatewayStore } from '@/stores/gateway';
 import { useUpdateStore } from '@/stores/update';
-import { UpdateSettings } from '@/components/settings/UpdateSettings';
 import { toUserMessage } from '@/lib/error-message';
 import {
   clearUiTelemetry,
@@ -1041,7 +1040,6 @@ export function Settings() {
               {t('updates.title')}
             </h2>
             <div className="space-y-6">
-              <UpdateSettings />
 
               <div className="flex items-center justify-between">
                 <div>

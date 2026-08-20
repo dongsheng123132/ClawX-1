@@ -2,37 +2,24 @@
  * Auto-Updater Module
  * Handles automatic application updates using electron-updater
  *
- * Installed builds use electron-updater metadata (latest.yml / beta.yml).
- * Portable builds use a manifest-based updater implemented in portable-updater.ts.
+ * Update providers are configured in electron-builder.yml (OSS primary, GitHub fallback).
+ * For prerelease channels (alpha, beta), the feed URL is overridden at runtime
+ * to point at the channel-specific OSS directory (e.g. /alpha/, /beta/).
  */
 import { autoUpdater, UpdateInfo, ProgressInfo, UpdateDownloadedEvent } from 'electron-updater';
 import { BrowserWindow, app, ipcMain } from 'electron';
 import { logger } from '../utils/logger';
 import { EventEmitter } from 'events';
 import { setQuitting } from './app-state';
-import { isPortableMode } from '../utils/paths';
-import { PortableUpdater } from './portable-updater';
-import {
-  detectReleaseChannelFromVersion,
-  mapUpdateChannelToReleaseChannel,
-  type UpdateChannel,
-} from '../utils/update-channel';
 
 /** Base CDN URL (without trailing channel path) */
-const OSS_BASE_URL = 'https://u-claw-updates.oss-cn-shenzhen.aliyuncs.com/windows-portable';
+const OSS_BASE_URL = 'https://oss.intelli-spectrum.com';
 
 export interface UpdateStatus {
   status: 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
   info?: UpdateInfo;
   progress?: ProgressInfo;
   error?: string;
-  installPhase?: string;
-  stepLabel?: string;
-  stepPercent?: number;
-  overallPercent?: number;
-  cancellable?: boolean;
-  updateId?: string;
-  resumeDetected?: boolean;
 }
 
 export interface UpdaterEvents {
@@ -45,28 +32,20 @@ export interface UpdaterEvents {
   'error': (error: Error) => void;
 }
 
-export interface IUpdater extends EventEmitter {
-  setMainWindow(window: BrowserWindow): void;
-  getStatus(): UpdateStatus;
-  checkForUpdates(): Promise<UpdateInfo | null>;
-  downloadUpdate(): Promise<void>;
-  quitAndInstall(): void | Promise<void>;
-  runPreparedInstall?(updateId?: string): Promise<void>;
-  getCurrentVersion(): string;
-  setChannel(channel: UpdateChannel): void;
-  setAutoDownload(enable: boolean): void;
-  cancelAutoInstall(): void;
-  resumeInstall?(): Promise<void>;
-  cancelInstall?(): Promise<void>;
-  dismissStagedUpdate?(): Promise<void>;
+/**
+ * Detect the update channel from a semver version string.
+ * e.g. "0.1.8-alpha.0" → "alpha", "1.0.0-beta.1" → "beta", "1.0.0" → "latest"
+ */
+function detectChannel(version: string): string {
+  const match = version.match(/-([a-zA-Z]+)/);
+  return match ? match[1] : 'latest';
 }
 
-export class AppUpdater extends EventEmitter implements IUpdater {
+export class AppUpdater extends EventEmitter {
   private mainWindow: BrowserWindow | null = null;
   private status: UpdateStatus = { status: 'idle' };
   private autoInstallTimer: NodeJS.Timeout | null = null;
   private autoInstallCountdown = 0;
-  private downloadPromise: Promise<void> | null = null;
 
   /** Delay (in seconds) before auto-installing a downloaded update. */
   private static readonly AUTO_INSTALL_DELAY_SECONDS = 5;
@@ -81,7 +60,7 @@ export class AppUpdater extends EventEmitter implements IUpdater {
     });
     
     autoUpdater.autoDownload = false;
-    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.autoInstallOnAppQuit = false;
     
     autoUpdater.logger = {
       info: (msg: string) => logger.info('[Updater]', msg),
@@ -91,14 +70,15 @@ export class AppUpdater extends EventEmitter implements IUpdater {
     };
 
     // Override feed URL for prerelease channels so that
-    // alpha -> /alpha/alpha.yml, beta -> /beta/beta.yml, latest -> /latest.yml.
+    // alpha -> /alpha/alpha-mac.yml, beta -> /beta/beta-mac.yml, etc.
     const version = app.getVersion();
-    const channel = detectReleaseChannelFromVersion(version);
-    const feedUrl = channel === 'latest' ? OSS_BASE_URL : `${OSS_BASE_URL}/${channel}`;
+    const channel = detectChannel(version);
+    const feedUrl = `${OSS_BASE_URL}/${channel}`;
 
     logger.info(`[Updater] Version: ${version}, channel: ${channel}, feedUrl: ${feedUrl}`);
 
     // Set channel so electron-updater requests the correct yml filename.
+    // e.g. channel "alpha" → requests alpha-mac.yml, channel "latest" → requests latest-mac.yml
     autoUpdater.channel = channel;
 
     autoUpdater.setFeedURL({
@@ -151,10 +131,6 @@ export class AppUpdater extends EventEmitter implements IUpdater {
     autoUpdater.on('update-downloaded', (event: UpdateDownloadedEvent) => {
       this.updateStatus({ status: 'downloaded', info: event });
       this.emit('update-downloaded', event);
-
-      if (autoUpdater.autoDownload) {
-        this.startAutoInstallCountdown();
-      }
     });
 
     autoUpdater.on('error', (error: Error) => {
@@ -225,35 +201,11 @@ export class AppUpdater extends EventEmitter implements IUpdater {
    * Download available update
    */
   async downloadUpdate(): Promise<void> {
-    if (this.downloadPromise) {
-      logger.info('[Updater] Download already in progress; reusing existing request');
-      return await this.downloadPromise;
-    }
-
-    this.updateStatus({
-      status: 'downloading',
-      info: this.status.info,
-      progress: undefined,
-      error: undefined,
-    });
-
-    const downloadPromise = (async () => {
-      try {
-        await autoUpdater.downloadUpdate();
-      } catch (error) {
-        logger.error('[Updater] Download update failed:', error);
-        throw error;
-      }
-    })();
-
-    this.downloadPromise = downloadPromise;
-
     try {
-      await downloadPromise;
-    } finally {
-      if (this.downloadPromise === downloadPromise) {
-        this.downloadPromise = null;
-      }
+      await autoUpdater.downloadUpdate();
+    } catch (error) {
+      logger.error('[Updater] Download update failed:', error);
+      throw error;
     }
   }
 
@@ -278,7 +230,7 @@ export class AppUpdater extends EventEmitter implements IUpdater {
    * Start a countdown that auto-installs the downloaded update.
    * Sends `update:auto-install-countdown` events to the renderer each second.
    */
-  private startAutoInstallCountdown(): void {
+  startAutoInstallCountdown(): void {
     this.clearAutoInstallTimer();
     this.autoInstallCountdown = AppUpdater.AUTO_INSTALL_DELAY_SECONDS;
     this.sendToRenderer('update:auto-install-countdown', { seconds: this.autoInstallCountdown });
@@ -299,12 +251,6 @@ export class AppUpdater extends EventEmitter implements IUpdater {
     this.sendToRenderer('update:auto-install-countdown', { seconds: -1, cancelled: true });
   }
 
-  async resumeInstall(): Promise<void> {}
-
-  async cancelInstall(): Promise<void> {}
-
-  async dismissStagedUpdate(): Promise<void> {}
-
   private clearAutoInstallTimer(): void {
     if (this.autoInstallTimer) {
       clearInterval(this.autoInstallTimer);
@@ -315,15 +261,20 @@ export class AppUpdater extends EventEmitter implements IUpdater {
   /**
    * Set update channel (stable, beta, dev)
    */
-  setChannel(channel: UpdateChannel): void {
-    autoUpdater.channel = mapUpdateChannelToReleaseChannel(channel);
+  setChannel(channel: 'stable' | 'beta' | 'dev'): void {
+    autoUpdater.channel = channel;
   }
 
   /**
-   * Set auto-download preference
+   * Set auto-download preference.
+   *
+   * ClawX uses a prompt-first update flow: finding an update shows a UI prompt,
+   * and downloads/installations only start after the user chooses an action.
+   * Keep this legacy IPC method as a no-op-compatible setter so stale renderer
+   * settings cannot re-enable electron-updater's implicit auto-download path.
    */
-  setAutoDownload(enable: boolean): void {
-    autoUpdater.autoDownload = enable;
+  setAutoDownload(_enable: boolean): void {
+    autoUpdater.autoDownload = false;
   }
 
   /**
@@ -338,7 +289,7 @@ export class AppUpdater extends EventEmitter implements IUpdater {
  * Register IPC handlers for update operations
  */
 export function registerUpdateHandlers(
-  updater: IUpdater,
+  updater: AppUpdater,
   mainWindow: BrowserWindow
 ): void {
   updater.setMainWindow(mainWindow);
@@ -375,17 +326,13 @@ export function registerUpdateHandlers(
   });
 
   // Install update and restart
-  ipcMain.handle('update:install', async () => {
-    try {
-      await updater.quitAndInstall();
-      return { success: true };
-    } catch (error) {
-      return { success: false, error: String(error) };
-    }
+  ipcMain.handle('update:install', () => {
+    updater.quitAndInstall();
+    return { success: true };
   });
 
   // Set update channel
-  ipcMain.handle('update:setChannel', (_, channel: UpdateChannel) => {
+  ipcMain.handle('update:setChannel', (_, channel: 'stable' | 'beta' | 'dev') => {
     updater.setChannel(channel);
     return { success: true };
   });
@@ -402,42 +349,7 @@ export function registerUpdateHandlers(
     return { success: true };
   });
 
-  ipcMain.handle('update:resume-install', async () => {
-    try {
-      await updater.resumeInstall?.();
-      return { success: true, status: updater.getStatus() };
-    } catch (error) {
-      return { success: false, error: String(error), status: updater.getStatus() };
-    }
-  });
-
-  ipcMain.handle('update:cancel-install', async () => {
-    try {
-      await updater.cancelInstall?.();
-      return { success: true, status: updater.getStatus() };
-    } catch (error) {
-      return { success: false, error: String(error), status: updater.getStatus() };
-    }
-  });
-
-  ipcMain.handle('update:dismiss-staged-update', async () => {
-    try {
-      await updater.dismissStagedUpdate?.();
-      return { success: true, status: updater.getStatus() };
-    } catch (error) {
-      return { success: false, error: String(error), status: updater.getStatus() };
-    }
-  });
-
-}
-
-function createUpdater(): IUpdater {
-  if (isPortableMode()) {
-    return new PortableUpdater();
-  }
-
-  return new AppUpdater();
 }
 
 // Export singleton instance
-export const appUpdater: IUpdater = createUpdater();
+export const appUpdater = new AppUpdater();

@@ -11,6 +11,7 @@ import { ensureUclawCloudAccount } from '../services/uclaw-cloud-account';
 import { HostApiRegistry } from './ipc/host-invoke';
 import { createTray } from './tray';
 import { createMenu } from './menu';
+import { installEditContextMenu } from './edit-context-menu';
 import { registerZoomShortcuts } from './zoom-shortcuts';
 
 import { appUpdater, registerUpdateHandlers } from './updater';
@@ -193,6 +194,7 @@ function createWindow(): BrowserWindow {
   });
 
   registerZoomShortcuts(win);
+  installEditContextMenu(win.webContents);
 
   // Handle external links — only allow safe protocols to prevent arbitrary
   // command execution via shell.openExternal() (e.g. file://, ms-msdt:, etc.)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, ExternalLink, KeyRound, RefreshCw, RotateCw, WalletCards } from 'lucide-react';
+import { Check, ClipboardPaste, Copy, ExternalLink, KeyRound, RefreshCw, RotateCw, WalletCards } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -70,6 +70,18 @@ export function UclawCloudPanel() {
       await hostApi.shell.openExternal(await getRechargeUrl());
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  // 有些环境里右键菜单和 Ctrl+V 都不好使（Electron 输入框的粘贴依赖应用菜单
+  // 的加速键），给个按钮直接从剪贴板读，是最不会出错的一条路。
+  async function handlePaste() {
+    try {
+      const text = (await navigator.clipboard.readText())?.trim();
+      if (!text) throw new Error('剪贴板是空的');
+      setAdoptValue(text);
+    } catch {
+      toast.error('读不到剪贴板，请在输入框里按 Ctrl+V，或右键选「粘贴」');
     }
   }
 
@@ -182,6 +194,18 @@ export function UclawCloudPanel() {
               className="h-9 min-w-0 flex-1 font-mono text-[12px]"
               aria-label="填入已有密钥"
             />
+            <Button
+              type="button"
+              data-testid="uclaw-cloud-paste-key"
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 shrink-0 rounded-lg"
+              onClick={() => void handlePaste()}
+              aria-label="粘贴密钥"
+              title="从剪贴板粘贴"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5" />
+            </Button>
             <Button
               type="button"
               data-testid="uclaw-cloud-adopt-key"
