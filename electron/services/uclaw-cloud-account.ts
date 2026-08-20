@@ -23,17 +23,19 @@ const UCLAW_CLOUD_DEFAULT_MODEL = 'deepseek-v4-flash';
 const UCLAW_CLOUD_DEFAULT_FALLBACKS = ['deepseek-chat', 'qwen-plus', 'qwen-turbo'];
 
 /**
- * 虾粮中心里展示给用户挑的模型清单，**顺序就是展示顺序** —— 首推的排前面。
+ * 聊天框里能选的模型清单 —— **从 provider 注册表取**，这里不另存一份
+ * （两份清单必然漂移）。顺序即展示顺序，首推的排最前。
  *
- * 和 fallbackModels 不是一回事：那个是 gateway 内部故障降级用的，用户看不见；
- * 这个是聊天框模型下拉里真正能选的。
+ * 要增删改推荐模型：动 `electron/shared/providers/registry.ts` 里
+ * uclaw-cloud 条目的 `providerConfig.models`，一处即可。
+ *
+ * 和 fallbackModels 不是一回事：那个是 gateway 内部故障降级用的，用户看不见。
  */
-const UCLAW_CLOUD_OFFERED_MODELS = [
-  'deepseek-v4-flash',
-  'deepseek-chat',
-  'qwen-plus',
-  'qwen-turbo',
-];
+function offeredModelIds(): string[] {
+  const models = getProviderDefinition(UCLAW_CLOUD_PROVIDER_ID)?.providerConfig?.models ?? [];
+  const ids = models.map((entry) => entry.id).filter(Boolean);
+  return ids.length > 0 ? ids : [UCLAW_CLOUD_DEFAULT_MODEL];
+}
 const NETWORK_TIMEOUT_MS = 10_000;
 
 export type UclawBalance = {
@@ -89,7 +91,7 @@ function buildUclawCloudAccount(): ProviderAccount {
     baseUrl: process.env.UCLAW_API_BASE_URL?.trim() || UCLAW_CLOUD_DEFAULT_API_BASE,
     model: UCLAW_CLOUD_DEFAULT_MODEL,
     fallbackModels: [...UCLAW_CLOUD_DEFAULT_FALLBACKS],
-    metadata: { customModels: [...UCLAW_CLOUD_OFFERED_MODELS] },
+    metadata: { customModels: offeredModelIds() },
     enabled: true,
     isDefault: false,
     createdAt: now,
